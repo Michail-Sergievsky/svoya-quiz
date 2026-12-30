@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Квиз</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 0 auto; padding: 20px; background-color: #f5f5f5; }
+        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .grid { display: grid; gap: 10px; margin: 20px 0; }
+        .cell { aspect-ratio: 1; background-color: #4CAF50; color: white; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; cursor: pointer; border-radius: 8px; transition: all 0.2s; }
+        .cell:hover { background-color: #45a049; transform: scale(1.05); }
+        .cell.used { background-color: #FFC107; color: #333; cursor: not-allowed; }
+        .cell.used:hover { transform: none; background-color: #FFC107; }
+        .cell.selected { background-color: #FF9800; }
+        .cell.locked { background-color: #999; cursor: not-allowed; }
+        .cell.locked:hover { transform: none; background-color: #999; }
+        .cell.mine { box-shadow: 0 0 0 3px #FFEB3B inset; }
+        .question-box { background-color: #e3f2fd; padding: 20px; border-radius: 8px; margin: 20px 0; display: none; }
+        .question-box.active { display: block; }
+        .score-board { margin-top: 20px; padding: 10px; background-color: #f9f9f9; border-radius: 8px; }
+        .score-item { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid #eee; }
+        .score-item:last-child { border-bottom: none; }
+        .btn { padding: 10px 20px; background-color: #2196F3; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin: 5px; }
+        .btn:hover { background-color: #1976D2; }
+        .btn-reset { background-color: #f44336; }
+        .btn-reset:hover { background-color: #d32f2f; }
+        .btn-admin { background-color: #9C27B0; }
+        .btn-admin:hover { background-color: #7B1FA2; }
+        .btn-next { background-color: #FF9800; }
+        .btn-next:hover { background-color: #F57C00; }
+        .btn-finish { background-color: #009688; }
+        .btn-finish:hover { background-color: #00796B; }
+        .btn-round { background-color: #3F51B5; }
+        .btn-round:hover { background-color: #303F9F; }
+        .btn-bonus { padding: 3px 8px; font-size: 12px; margin: 0 2px; background: #4CAF50; }
+        .btn-bonus:hover { background: #45a049; }
+        .input-group { margin: 10px 0; }
+        input[type="text"], input[type="password"], input[type="number"] { padding: 10px; width: 100%; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; box-sizing: border-box; }
+        .message { margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .message.success { background-color: #d4edda; color: #155724; }
+        .message.error { background-color: #f8d7da; color: #721c24; }
+        .message.info { background-color: #d1ecf1; color: #0c5460; }
+        .admin-panel { background-color: #f3e5f5; padding: 15px; border-radius: 8px; margin-top: 20px; display: none; }
+        .admin-panel.active { display: block; }
+        .answer-item { background: white; padding: 10px; margin: 5px 0; border-radius: 5px; border-left: 4px solid #9C27B0; }
+        .hidden { display: none; }
+        .round-banner { background-color: #FF9800; color: white; padding: 10px; border-radius: 8px; text-align: center; font-size: 20px; font-weight: bold; margin-bottom: 10px; }
+        .chooser-banner { background-color: #3F51B5; color: white; padding: 10px; border-radius: 8px; text-align: center; font-size: 16px; font-weight: bold; margin-bottom: 10px; }
+        .chooser-banner.me { background-color: #4CAF50; }
+
+        .overlay {
+            position: fixed; inset: 0; z-index: 9999;
+            background: rgba(0,0,0,0.85);
+            display: none; align-items: center; justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+        .overlay.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .overlay-card {
+            background: white; border-radius: 20px; padding: 40px 50px;
+            max-width: 600px; width: 100%; text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        @keyframes popIn {
+            from { transform: scale(0.7); opacity: 0; }
+            to   { transform: scale(1);   opacity: 1; }
+        }
+        .overlay-title { font-size: 40px; font-weight: bold; color: #2196F3; margin: 0 0 10px 0; }
+        .overlay-subtitle { font-size: 22px; color: #555; margin: 0 0 30px 0; }
+        .overlay-podium { display: flex; justify-content: center; align-items: flex-end; gap: 15px; margin: 30px 0; }
+        .podium-item { background: #f9f9f9; border-radius: 12px; padding: 15px 20px; min-width: 100px; text-align: center; border-bottom: 5px solid #ccc; }
+        .podium-item.gold   { border-color: #FFD700; background: #fffbe6; transform: scale(1.1); }
+        .podium-item.silver { border-color: #C0C0C0; background: #f5f5f5; }
+        .podium-item.bronze { border-color: #CD7F32; background: #fdf2e5; }
+        .podium-rank { font-size: 32px; margin-bottom: 5px; }
+        .podium-name { font-size: 18px; font-weight: bold; color: #333; }
+        .podium-score { font-size: 24px; font-weight: bold; color: #2196F3; margin-top: 5px; }
+        .overlay-btn {
+            padding: 15px 40px; font-size: 20px; font-weight: bold;
+            background: #4CAF50; color: white; border: none;
+            border-radius: 10px; cursor: pointer; margin-top: 20px;
+        }
+        .overlay-btn:hover { background: #45a049; }
+
+        /* СТАРТОВЫЙ ЭКРАН */
+        .welcome-screen {
+            position: fixed; inset: 0; z-index: 5000;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            text-align: center; padding: 20px;
+            color: white;
+        }
+        @keyframes gradientShift {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .welcome-screen.hidden { display: none; }
+        .welcome-title {
+            font-size: 72px; font-weight: 900; letter-spacing: 4px;
+            margin: 0 0 10px 0;
+            text-shadow: 0 4px 30px rgba(0,0,0,0.3);
+            animation: titlePulse 2.5s ease-in-out infinite;
+        }
+        @keyframes titlePulse {
+            0%, 100% { transform: scale(1); }
+            50%      { transform: scale(1.03); }
+        }
+        .welcome-subtitle {
+            font-size: 24px; opacity: 0.9; margin: 0 0 40px 0;
+            font-weight: 300; letter-spacing: 2px;
+        }
+        .welcome-icon {
+            font-size: 100px; margin-bottom: 20px;
+            animation: iconFloat 3s ease-in-out infinite;
+        }
+        @keyframes iconFloat {
+            0%, 100% { transform: translateY(0); }
+            50%      { transform: translateY(-15px); }
+        }
+        .welcome-start-btn {
+            font-size: 28px; font-weight: bold;
+            padding: 22px 80px;
+            background: white; color: #764ba2;
+            border: none; border-radius: 60px;
+            cursor: pointer;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            transition: all 0.3s;
+            letter-spacing: 2px;
+            animation: btnPulse 2s ease-in-out infinite;
+        }
+        .welcome-start-btn:hover {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.4);
+            animation: none;
+        }
+        @keyframes btnPulse {
+            0%, 100% { box-shadow: 0 10px 40px rgba(0,0,0,0.3), 0 0 0 0 rgba(255,255,255,0.7); }
+            50%      { box-shadow: 0 10px 40px rgba(0,0,0,0.3), 0 0 0 20px rgba(255,255,255,0); }
+        }
+
+        /* ВЫБОР РОЛИ */
+        .role-screen {
+            position: fixed; inset: 0; z-index: 5000;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 20px;
+        }
+        .role-screen.hidden { display: none; }
+        .role-title {
+            font-size: 42px; font-weight: bold; color: white;
+            margin-bottom: 40px;
+        }
+        .role-cards {
+            display: flex; gap: 30px; flex-wrap: wrap; justify-content: center;
+        }
+        .role-card {
+            background: white; border-radius: 20px;
+            padding: 40px 50px; min-width: 240px;
+            cursor: pointer; transition: all 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+        .role-card:hover {
+            transform: translateY(-8px) scale(1.03);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .role-card .role-icon { font-size: 64px; margin-bottom: 15px; }
+        .role-card .role-name { font-size: 26px; font-weight: bold; color: #333; }
+        .role-card .role-desc { font-size: 14px; color: #777; margin-top: 8px; }
+        .role-card.player { border-bottom: 6px solid #4CAF50; }
+        .role-card.admin  { border-bottom: 6px solid #9C27B0; }
+        .role-back {
+            margin-top: 30px;
+            padding: 10px 30px;
+            background: transparent; color: white;
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 30px; cursor: pointer; font-size: 16px;
+            transition: all 0.2s;
+        }
+        .role-back:hover { background: rgba(255,255,255,0.15); }
+    </style>
+</head>
+<body>
+    <!-- СТАРТОВЫЙ ЭКРАН -->
+    <div id="welcome-screen" class="welcome-screen">
+        <div class="welcome-icon">🎵</div>
+        <h1 class="welcome-title">КВИЗ</h1>
+        <p class="welcome-subtitle">Угадай количество прослушиваний</p>
+        <button class="welcome-start-btn" onclick="showRoleScreen()">СТАРТ</button>
+    </div>
+
+    <!-- ВЫБОР РОЛИ -->
+    <div id="role-screen" class="role-screen hidden">
+        <h2 class="role-title">Кто ты сегодня?</h2>
+        <div class="role-cards">
+            <div class="role-card player" onclick="chooseRole('player')">
+                <div class="role-icon">🎮</div>
+                <div class="role-name">Я команда</div>
+                <div class="role-desc">Угадывать и играть</div>
+            </div>
+            <div class="role-card admin" onclick="chooseRole('admin')">
+                <div class="role-icon">🎛️</div>
+                <div class="role-name">Я ведущий</div>
+                <div class="role-desc">Управлять игрой</div>
+            </div>
+        </div>
+        <button class="role-back" onclick="showWelcomeScreen()">← Назад</button>
+    </div>
+
+    <div class="container">
+        <h1>🎮 Квиз</h1>
+
+        <div id="join-screen" class="hidden">
+            <div id="join-player-block">
+                <h2>Введите название команды</h2>
+                <div class="input-group">
+                    <input type="text" id="player-name" placeholder="Название команды" onkeypress="if(event.key==='Enter') joinGame(false)">
+                </div>
+                <button class="btn" onclick="joinGame(false)">Играть</button>
+                <button class="btn" style="background:#888;" onclick="backToRoleScreen()">← Назад</button>
+            </div>
+
+            <div id="join-admin-block" class="hidden">
+                <h2>Вход для ведущего</h2>
+                <div class="input-group">
+                    <input type="password" id="admin-password" placeholder="Пароль ведущего" onkeypress="if(event.key==='Enter') joinGame(true)">
+                </div>
+                <button class="btn btn-admin" onclick="joinGame(true)">Войти как ведущий</button>
+                <button class="btn" style="background:#888;" onclick="backToRoleScreen()">← Назад</button>
+            </div>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <div class="round-banner" id="round-banner">Тур 1</div>
+            <div class="chooser-banner" id="chooser-banner">Выбирает: …</div>
+            <div id="message-area"></div>
+            <div class="grid" id="grid"></div>
+
+            <div class="question-box" id="question-box">
+                <h3 id="question-text"></h3>
+                <p><em>Введите число. Ближайший к правильному получит 7, средний — 5, дальний — 3.</em></p>
+                <div class="input-group">
+                    <input type="text" id="answer-input" placeholder="Ответ команды (число)" onkeypress="if(event.key==='Enter') submitAnswer()">
+                </div>
+                <button class="btn" onclick="submitAnswer()">Отправить ответ</button>
+            </div>
+
+            <div class="score-board" id="score-board">
+                <h3>Результаты команд</h3>
+                <div id="scores-list"></div>
+            </div>
+        </div>
+
+        <div id="admin-screen" class="hidden">
+            <h2>🎛️ Панель Ведущего</h2>
+            <div class="round-banner" id="admin-round-banner">Тур 1</div>
+            <div class="chooser-banner" id="admin-chooser-banner">Выбирает: …</div>
+            <div id="admin-message-area"></div>
+
+            <div style="margin-top: 10px;">
+                <strong>Запустить тур:</strong>
+                <button class="btn btn-round" onclick="startRound(0)">Тур 1</button>
+                <button class="btn btn-round" onclick="startRound(1)">Тур 2</button>
+                <button class="btn btn-round" onclick="startRound(2)">Тур 3</button>
+                <button class="btn btn-round" onclick="startRound(3)">Тур 4</button>
+            </div>
+
+            <h3 style="margin-top: 20px;">Игровое поле (кликни чтобы открыть вопрос)</h3>
+            <div class="grid" id="admin-grid"></div>
+
+            <div class="admin-panel active">
+                <h3>Текущий вопрос</h3>
+                <div id="admin-current-question">Нет активного вопроса</div>
+
+                <h3>Ответы команд</h3>
+                <div id="admin-answers-list">
+                    <p>Пока нет ответов</p>
+                </div>
+
+                <button class="btn btn-finish" onclick="socket.emit('finish_question_now')">Завершить вопрос досрочно</button>
+            </div>
+
+            <div class="score-board">
+                <h3>Результаты команд (можно дать бонус)</h3>
+                <div id="admin-scores-list"></div>
+            </div>
+
+            <button class="btn btn-reset" onclick="resetGame()">Сбросить игру</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay-round-start">
+        <div class="overlay-card">
+            <div class="overlay-title" id="start-title">Тур 1</div>
+            <div class="overlay-subtitle" id="start-subtitle">Приготовьтесь!</div>
+            <div style="font-size: 60px; margin: 20px 0;">🎮</div>
+            <button class="overlay-btn" id="start-continue-btn" onclick="adminCloseStartOverlay()">Начать тур</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay-round-finish">
+        <div class="overlay-card">
+            <div class="overlay-title" id="finish-title">Итоги тура</div>
+            <div class="overlay-subtitle" id="finish-subtitle">Лучшие команды</div>
+            <div class="overlay-podium" id="finish-podium"></div>
+            <button class="overlay-btn" id="finish-continue-btn" onclick="closeOverlay('overlay-round-finish')">Продолжить</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        const socket = io();
+        let playerName = '';
+        let isAdmin = false;
+        let currentQuestion = null;
+        let pendingAnswers = [];
+        let currentRound = 0;
+        let roundCount = 5;
+        let roundName = 'Тур 1';
+        let currentChooser = null;
+        let usedCells = [];
+
+        function showRoleScreen() {
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('role-screen').classList.remove('hidden');
+        }
+        function showWelcomeScreen() {
+            document.getElementById('role-screen').classList.add('hidden');
+            document.getElementById('welcome-screen').classList.remove('hidden');
+        }
+        function chooseRole(role) {
+            document.getElementById('role-screen').classList.add('hidden');
+            document.getElementById('join-screen').classList.remove('hidden');
+            document.getElementById('join-player-block').classList.toggle('hidden', role !== 'player');
+            document.getElementById('join-admin-block').classList.toggle('hidden', role !== 'admin');
+            if (role === 'player') {
+                setTimeout(() => document.getElementById('player-name').focus(), 50);
+            } else {
+                setTimeout(() => document.getElementById('admin-password').focus(), 50);
+            }
+        }
+        function backToRoleScreen() {
+            document.getElementById('join-screen').classList.add('hidden');
+            document.getElementById('role-screen').classList.remove('hidden');
+        }
+
+        function joinGame(isAdminMode) {
+            if (isAdminMode) {
+                const password = document.getElementById('admin-password').value;
+                if (!password) { alert('Введите пароль!'); return; }
+                socket.emit('join', { is_admin: true, password: password });
+            } else {
+                const name = document.getElementById('player-name').value.trim();
+                if (!name) { alert('Введите название команды!'); return; }
+                playerName = name;
+                socket.emit('join', { name: playerName, is_admin: false });
+            }
+        }
+
+        function startRound(idx) {
+            if (confirm(`Переключиться на тур ${idx + 1}? Прогресс тура и очки команд сбросятся.`)) {
+                socket.emit('start_round', { round: idx });
+            }
+        }
+
+        function createGrid(count) {
+            roundCount = count;
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+
+            let cols = 5;
+            if (count <= 5) cols = count;
+            else if (count % 5 === 0) cols = 5;
+            else if (count % 4 === 0) cols = 4;
+            else if (count % 3 === 0) cols = 3;
+            else cols = Math.ceil(Math.sqrt(count));
+
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+            for (let i = 1; i <= count; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.id = `cell-${i}`;
+                cell.textContent = i;
+                cell.onclick = () => selectCell(i);
+                grid.appendChild(cell);
+            }
+            refreshCellStates();
+        }
+
+        function createAdminGrid(count) {
+            const grid = document.getElementById('admin-grid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            let cols = 5;
+            if (count <= 5) cols = count;
+            else if (count % 5 === 0) cols = 5;
+            else if (count % 4 === 0) cols = 4;
+            else if (count % 3 === 0) cols = 3;
+            else cols = Math.ceil(Math.sqrt(count));
+
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+
+            for (let i = 1; i <= count; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell';
+                cell.id = `admin-cell-${i}`;
+                cell.textContent = i;
+                cell.onclick = () => adminSelectCell(i);
+                grid.appendChild(cell);
+            }
+            refreshAdminCellStates();
+        }
+
+        function refreshCellStates() {
+            const iCanPick = isAdmin || currentChooser === null || currentChooser === playerName;
+            for (let i = 1; i <= roundCount; i++) {
+                const el = document.getElementById(`cell-${i}`);
+                if (!el) continue;
+                el.classList.remove('used', 'locked', 'mine', 'selected');
+                if (usedCells.includes(i)) {
+                    el.classList.add('used');
+                } else if (currentQuestion && currentQuestion.cell_num === i) {
+                    el.classList.add('selected');
+                } else if (currentQuestion) {
+                    el.classList.add('locked');
+                } else if (!iCanPick) {
+                    el.classList.add('locked');
+                } else if (!isAdmin && currentChooser === playerName) {
+                    el.classList.add('mine');
+                }
+            }
+            refreshAdminCellStates();
+        }
+
+        function refreshAdminCellStates() {
+            for (let i = 1; i <= roundCount; i++) {
+                const el = document.getElementById(`admin-cell-${i}`);
+                if (!el) continue;
+                el.classList.remove('used', 'selected', 'locked');
+                if (usedCells.includes(i)) {
+                    el.classList.add('used');
+                } else if (currentQuestion && currentQuestion.cell_num === i) {
+                    el.classList.add('selected');
+                } else if (currentQuestion) {
+                    el.classList.add('locked');
+                }
+            }
+        }
+
+        function adminSelectCell(cellNum) {
+            if (currentQuestion) {
+                showMessage('Дождитесь завершения текущего вопроса', 'error', true);
+                return;
+            }
+            if (usedCells.includes(cellNum)) {
+                showMessage('Ячейка уже использована', 'error', true);
+                return;
+            }
+            socket.emit('select_cell', {
+                cell_num: cellNum,
+                player_name: '',
+                is_admin: true
+            });
+        }
+
+        function updateBanner() {
+            const b1 = document.getElementById('round-banner');
+            const b2 = document.getElementById('admin-round-banner');
+            if (b1) b1.textContent = roundName;
+            if (b2) b2.textContent = roundName;
+
+            const chooserText = currentChooser === null
+                ? 'Выбирает: Ведущий'
+                : (currentChooser === playerName
+                    ? '🎯 ВЫ выбираете вопрос!'
+                    : `Выбирает: ${currentChooser}`);
+
+            const c1 = document.getElementById('chooser-banner');
+            const c2 = document.getElementById('admin-chooser-banner');
+            if (c1) {
+                c1.textContent = chooserText;
+                c1.classList.toggle('me', currentChooser === playerName);
+            }
+            if (c2) c2.textContent = `Выбирает: ${currentChooser ?? 'Ведущий'}`;
+        }
+
+        function selectCell(cellNum) {
+            if (usedCells.includes(cellNum)) {
+                showMessage('Ячейка уже использована', 'error');
+                return;
+            }
+            if (currentQuestion) return;
+            const canPick = isAdmin || currentChooser === null || currentChooser === playerName;
+            if (!canPick) {
+                showMessage('Сейчас не ваш ход', 'error');
+                return;
+            }
+            socket.emit('select_cell', {
+                cell_num: cellNum,
+                player_name: isAdmin ? '' : playerName,
+                is_admin: isAdmin
+            });
+        }
+
+        function submitAnswer() {
+            const answer = document.getElementById('answer-input').value.trim();
+            if (!answer) return;
+            socket.emit('submit_answer', { answer: answer, player_name: playerName });
+            document.getElementById('answer-input').value = '';
+        }
+
+        function resetGame() {
+            if (confirm('Сбросить игру?')) { socket.emit('reset_game'); }
+        }
+
+        function showMessage(text, type = 'info', isAdminMsg = false) {
+            const areaId = isAdminMsg ? 'admin-message-area' : 'message-area';
+            const area = document.getElementById(areaId);
+            if (area) {
+                area.innerHTML = `<div class="message ${type}">${text}</div>`;
+                setTimeout(() => { if (area.innerHTML.includes(text)) { area.innerHTML = ''; } }, 7000);
+            }
+        }
+
+        function updateScores(scores, isAdminView = false) {
+            const listId = isAdminView ? 'admin-scores-list' : 'scores-list';
+            const list = document.getElementById(listId);
+            if (list) {
+                list.innerHTML = '';
+                const sorted = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+                if (sorted.length === 0) {
+                    list.innerHTML = '<p>Пока нет команд</p>';
+                } else {
+                    sorted.forEach(([name, score]) => {
+                        const item = document.createElement('div');
+                        item.className = 'score-item';
+                        let bonusHtml = '';
+                        if (isAdminView) {
+                            bonusHtml = `
+                                <span>
+                                    <button class="btn btn-bonus" onclick="giveBonus('${name}', 1)">+1</button>
+                                    <button class="btn btn-bonus" onclick="giveBonus('${name}', 2)">+2</button>
+                                </span>
+                            `;
+                        }
+                        item.innerHTML = `<span>${name}</span><span><strong>${score}</strong> ${bonusHtml}</span>`;
+                        list.appendChild(item);
+                    });
+                }
+            }
+        }
+
+        function giveBonus(playerNameTarget, points) {
+            socket.emit('admin_bonus', { player: playerNameTarget, points: points });
+        }
+
+        function renderAdminAnswers() {
+            const list = document.getElementById('admin-answers-list');
+            if (!list) return;
+
+            if (pendingAnswers.length === 0) {
+                list.innerHTML = '<p>Пока нет ответов</p>';
+                return;
+            }
+
+            list.innerHTML = '';
+            pendingAnswers.forEach((ans) => {
+                const div = document.createElement('div');
+                div.className = 'answer-item';
+                div.innerHTML = `
+                    <strong>${ans.player}</strong> ответила: <em>"${ans.answer}"</em>
+                    <br><small>Ячейка: ${ans.cell_num}</small>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function openOverlay(id) { document.getElementById(id).classList.add('active'); }
+        function closeOverlay(id) { document.getElementById(id).classList.remove('active'); }
+
+        function adminCloseStartOverlay() {
+            closeOverlay('overlay-round-start');
+            socket.emit('start_overlay_closed');
+        }
+
+        function showRoundStartOverlay(rName, adminView) {
+            document.getElementById('start-title').textContent = rName;
+            document.getElementById('start-subtitle').textContent = adminView
+                ? 'Нажмите «Начать тур», когда команды готовы'
+                : 'Ведущий скоро начнёт тур…';
+            const btn = document.getElementById('start-continue-btn');
+            btn.style.display = adminView ? 'inline-block' : 'none';
+            openOverlay('overlay-round-start');
+        }
+
+        function showRoundFinishOverlay(data, adminView) {
+            document.getElementById('finish-title').textContent = data.round_name;
+            document.getElementById('finish-subtitle').textContent = data.is_last_round
+                ? '🏆 Финальные итоги игры!'
+                : 'Лучшие команды тура';
+
+            const podium = document.getElementById('finish-podium');
+            podium.innerHTML = '';
+            const medals = ['🥇', '🥈', '🥉'];
+            const classes = ['gold', 'silver', 'bronze'];
+
+            const order = data.top3.length >= 3 ? [1, 0, 2] : data.top3.map((_, i) => i);
+            order.forEach((idx) => {
+                const p = data.top3[idx];
+                if (!p) return;
+                const div = document.createElement('div');
+                div.className = 'podium-item ' + (classes[idx] || '');
+                div.innerHTML = `
+                    <div class="podium-rank">${medals[idx] || '·'}</div>
+                    <div class="podium-name">${p.name}</div>
+                    <div class="podium-score">${p.score}</div>
+                `;
+                podium.appendChild(div);
+            });
+
+            const btn = document.getElementById('finish-continue-btn');
+            if (adminView) {
+                btn.style.display = 'inline-block';
+                btn.textContent = data.is_last_round ? 'Завершить игру' : 'Перейти к следующему туру';
+                btn.onclick = () => {
+                    closeOverlay('overlay-round-finish');
+                    if (!data.is_last_round) {
+                        socket.emit('next_round');
+                    }
+                };
+            } else {
+                btn.style.display = 'none';
+            }
+            openOverlay('overlay-round-finish');
+        }
+
+        socket.on('joined', (data) => {
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('role-screen').classList.add('hidden');
+            document.getElementById('join-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+
+            currentRound = data.round ?? 0;
+            roundCount = data.round_count ?? 5;
+            roundName = data.round_name ?? 'Тур 1';
+            currentChooser = data.chooser ?? null;
+            usedCells = data.used_cells || [];
+            updateBanner();
+
+            createGrid(roundCount);
+            updateScores(data.scores);
+            if (data.current_question) {
+                showQuestion(data.current_question);
+            }
+            showMessage(`Добро пожаловать, команда «${data.name}»!`, 'success');
+
+            if (data.round === 0 && usedCells.length === 0) {
+                showRoundStartOverlay(data.round_name, false);
+            }
+        });
+
+        socket.on('admin_joined', (data) => {
+            isAdmin = true;
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('role-screen').classList.add('hidden');
+            document.getElementById('join-screen').classList.add('hidden');
+            document.getElementById('admin-screen').classList.remove('hidden');
+
+            currentRound = data.round ?? 0;
+            roundCount = data.round_count ?? 5;
+            roundName = data.round_name ?? 'Тур 1';
+            currentChooser = data.chooser ?? null;
+            usedCells = data.used_cells || [];
+            updateBanner();
+
+            createAdminGrid(roundCount);
+            updateScores(data.scores, true);
+            pendingAnswers = data.pending_answers || [];
+            renderAdminAnswers();
+            if (data.current_question) {
+                document.getElementById('admin-current-question').innerHTML = `
+                    <strong>Вопрос:</strong> ${data.current_question.question}
+                    <br><strong>Правильный ответ:</strong> ${data.current_question.correct_answer}
+                `;
+            }
+            showMessage('Вы вошли как ведущий', 'success', true);
+
+            if (data.round === 0 && usedCells.length === 0) {
+                showRoundStartOverlay(data.round_name, true);
+            }
+        });
+
+        socket.on('player_joined', (data) => {
+            showMessage(`Команда «${data.name}» присоединилась`, 'info');
+            if (isAdmin) showMessage(`Команда «${data.name}» присоединилась`, 'info', true);
+        });
+
+        socket.on('new_question', (question) => {
+            currentQuestion = question;
+            if (!usedCells.includes(question.cell_num)) {
+                usedCells.push(question.cell_num);
+            }
+            showQuestion(question);
+            refreshCellStates();
+            refreshAdminCellStates();
+            showMessage(`Вопрос выбран: ${question.selected_by}`, 'info');
+        });
+
+        socket.on('admin_new_question', (question) => {
+            document.getElementById('admin-current-question').innerHTML = `
+                <strong>Вопрос:</strong> ${question.question}
+                <br><strong>Правильный ответ:</strong> ${question.correct_answer}
+                <br><strong>Выбрал:</strong> ${question.selected_by}
+            `;
+            pendingAnswers = [];
+            renderAdminAnswers();
+            showMessage('Новый вопрос', 'info', true);
+        });
+
+        function showQuestion(question) {
+            document.getElementById('question-text').textContent = question.question;
+            document.getElementById('question-box').classList.add('active');
+        }
+
+        socket.on('answer_submitted', (data) => {
+            showMessage(`Ответ команды «${data.player}» принят!`, 'success');
+        });
+
+        socket.on('admin_new_answer', (answer) => {
+            pendingAnswers.push(answer);
+            renderAdminAnswers();
+            showMessage(`Ответ от «${answer.player}»: ${answer.answer}`, 'info', true);
+        });
+
+        socket.on('update_scores', (scores) => {
+            updateScores(scores, isAdmin);
+        });
+
+        socket.on('admin_bonus_done', (data) => {
+            showMessage(`Бонус: «${data.player}» +${data.points}`, 'success', true);
+        });
+
+        socket.on('chooser_changed', (data) => {
+            currentChooser = data.chooser;
+            updateBanner();
+            refreshCellStates();
+        });
+
+        socket.on('question_results', (data) => {
+            if (!data.results || data.results.length === 0) return;
+            const lines = data.results
+                .map(r => `«${r.player}» — <strong>${r.points}</strong> балл(ов)`)
+                .join('<br>');
+            const winLine = data.winner ? `<br>🎯 Следующий выбор: <strong>${data.winner}</strong>` : '';
+            showMessage(`Результаты:<br>${lines}${winLine}`, 'success');
+            if (isAdmin) showMessage(`Результаты:<br>${lines}${winLine}`, 'success', true);
+        });
+
+        socket.on('question_finished', () => {
+            if (currentQuestion && currentQuestion.cell_num && !usedCells.includes(currentQuestion.cell_num)) {
+                usedCells.push(currentQuestion.cell_num);
+            }
+            currentQuestion = null;
+            pendingAnswers = [];
+            document.getElementById('question-box').classList.remove('active');
+            refreshCellStates();
+            refreshAdminCellStates();
+            if (isAdmin) {
+                renderAdminAnswers();
+                document.getElementById('admin-current-question').innerHTML = 'Нет активного вопроса';
+            }
+            showMessage('Вопрос завершен', 'info');
+        });
+
+        socket.on('round_changed', (data) => {
+            currentRound = data.round;
+            roundName = data.name;
+            roundCount = data.count;
+            usedCells = [];
+            currentQuestion = null;
+            pendingAnswers = [];
+            currentChooser = null;
+            updateBanner();
+
+            if (!isAdmin) {
+                createGrid(data.count);
+            } else {
+                createAdminGrid(data.count);
+            }
+            const qbox = document.getElementById('question-box');
+            if (qbox) qbox.classList.remove('active');
+
+            if (isAdmin) {
+                renderAdminAnswers();
+                document.getElementById('admin-current-question').innerHTML = 'Нет активного вопроса';
+            }
+
+            showMessage(`${data.name} — ${data.count} вопросов`, 'info');
+            if (isAdmin) showMessage(`${data.name} — ${data.count} вопросов`, 'info', true);
+        });
+
+        socket.on('round_started', (data) => {
+            closeOverlay('overlay-round-finish');
+            if (!isAdmin) {
+                createGrid(data.count);
+                currentQuestion = null;
+                usedCells = [];
+                document.getElementById('question-box').classList.remove('active');
+            } else {
+                createAdminGrid(data.count);
+                currentQuestion = null;
+                usedCells = [];
+            }
+            showRoundStartOverlay(data.name, isAdmin);
+        });
+
+        socket.on('start_overlay_closed', () => {
+            closeOverlay('overlay-round-start');
+            refreshCellStates();
+        });
+
+        socket.on('round_finished', (data) => {
+            showRoundFinishOverlay(data, isAdmin);
+        });
+
+        socket.on('game_reset', () => {
+            currentQuestion = null;
+            pendingAnswers = [];
+            usedCells = [];
+            currentChooser = null;
+            document.getElementById('question-box').classList.remove('active');
+            closeOverlay('overlay-round-start');
+            closeOverlay('overlay-round-finish');
+            if (!isAdmin) {
+                createGrid(roundCount);
+            } else {
+                createAdminGrid(roundCount);
+                renderAdminAnswers();
+                document.getElementById('admin-current-question').innerHTML = 'Нет активного вопроса';
+            }
+            updateBanner();
+            showMessage('Игра сброшена', 'info');
+            if (isAdmin) showMessage('Игра сброшена', 'info', true);
+        });
+
+        socket.on('error', (data) => {
+            showMessage(data.message, 'error');
+            if (isAdmin) showMessage(data.message, 'error', true);
+        });
+    </script>
+</body>
+</html>
